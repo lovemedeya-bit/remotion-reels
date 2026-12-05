@@ -26,7 +26,7 @@ const upload=multer({
   limits:{fileSize:250*1024*1024,files:1},
   fileFilter:(_,file,cb)=>cb(null,/^video\/(mp4|quicktime|webm|x-matroska)$/.test(file.mimetype))
 });
-app.use(helmet());
+app.use(helmet({crossOriginResourcePolicy:{policy:"cross-origin"}}));
 app.use(express.json({limit:"2mb"}));
 app.get("/health",(_,r)=>r.json({ok:true}));
 app.get("/",(_,r)=>r.json({service:"ChatGPT Remotion Reels API",ok:true}));
