@@ -31,7 +31,7 @@ const upload=multer({
 });
 app.use(helmet({crossOriginResourcePolicy:{policy:"cross-origin"}}));
 app.use(express.json({limit:"2mb"}));
-app.get("/health",(_,r)=>r.json({ok:true}));
+app.get("/health",(_,r)=>r.json({ok:true,workerConnected}));
 app.get("/",(_,r)=>r.json({service:"ChatGPT Remotion Reels API",ok:true}));
 // Uploaded source clips are private: Remotion receives a short-lived signed URL.
 function signUpload(name,expires){
@@ -60,6 +60,10 @@ app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(4
 
 const jobs=new Map();
 const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit","inherit","ipc"]});
+let workerConnected=false;
+worker.on("spawn",()=>{workerConnected=true;console.log("Render worker process spawned");});
+worker.on("error",error=>{workerConnected=false;console.error("Render worker process error",error);});
+worker.on("disconnect",()=>{workerConnected=false;console.error("Render worker IPC disconnected");});
 const activeJobs=new Set();
 worker.on("message",message=>{
   if(!message||typeof message.jobId!=="string")return;
@@ -69,6 +73,7 @@ worker.on("message",message=>{
   if(message.status==="completed"||message.status==="failed")activeJobs.delete(message.jobId);
 });
 worker.on("exit",(code,signal)=>{
+  workerConnected=false;
   for(const id of activeJobs)jobs.set(id,{status:"failed",error:`Render worker stopped (code=${code}, signal=${signal})`});
   activeJobs.clear();
   console.error("Render worker exited",code,signal);
@@ -76,7 +81,15 @@ worker.on("exit",(code,signal)=>{
 function startRender(id,props,cleanupFile){
   jobs.set(id,{status:"queued"});
   activeJobs.add(id);
-  worker.send({jobId:id,props,cleanupFile});
+  if(!workerConnected){
+    jobs.set(id,{status:"failed",error:"Render worker is not available"});
+    activeJobs.delete(id);
+    if(cleanupFile)void fs.unlink(cleanupFile).catch(()=>{});
+    return;
+  }
+  worker.send({jobId:id,props,cleanupFile},error=>{
+    if(error){jobs.set(id,{status:"failed",error:"Could not send job to render worker"});activeJobs.delete(id);}
+  });
 }
 function queueUploadedVideo(filePath,fields,r){
   const duration=Number(fields.durationInSeconds||30);
