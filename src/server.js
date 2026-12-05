@@ -61,11 +61,12 @@ app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(4
 const jobs=new Map();
 const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit","inherit","ipc"]});
 let workerConnected=false;
-worker.on("spawn",()=>{workerConnected=true;console.log("Render worker process spawned");});
+worker.on("spawn",()=>{console.log("Render worker process spawned; waiting for ready signal");});
 worker.on("error",error=>{workerConnected=false;console.error("Render worker process error",error);});
 worker.on("disconnect",()=>{workerConnected=false;console.error("Render worker IPC disconnected");});
 const activeJobs=new Set();
 worker.on("message",message=>{
+  if(message?.type==="ready"){workerConnected=true;console.log("Render worker readiness confirmed over IPC");return;}
   if(!message||typeof message.jobId!=="string")return;
   if(message.status==="rendering")jobs.set(message.jobId,{status:"rendering"});
   else if(message.status==="completed")jobs.set(message.jobId,{status:"completed",outputUrl:`${base}/renders/${message.jobId}.mp4`});
