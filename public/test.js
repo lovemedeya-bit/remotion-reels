@@ -1,0 +1,68 @@
+const form = document.getElementById("render-form");
+const statusEl = document.getElementById("status");
+const resultEl = document.getElementById("result");
+const submit = document.getElementById("submit");
+
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+form.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  resultEl.replaceChildren();
+  const apiKey = document.getElementById("api-key").value.trim();
+  const file = document.getElementById("video").files[0];
+  const duration = Number(document.getElementById("duration").value);
+  const start = Number(document.getElementById("start").value);
+  if (!file || !apiKey) return;
+  if (file.size > 250 * 1024 * 1024) {
+    statusEl.textContent = "Файл больше 250 МБ.";
+    return;
+  }
+  if (!Number.isFinite(duration) || duration < 1 || duration > 60 || !Number.isFinite(start) || start < 0) {
+    statusEl.textContent = "Проверьте длительность и время начала фрагмента.";
+    return;
+  }
+
+  submit.disabled = true;
+  statusEl.textContent = "Загружаю видео…";
+  try {
+    const data = new FormData();
+    data.append("video", file);
+    data.append("title", document.getElementById("title").value);
+    data.append("caption", document.getElementById("caption").value);
+    data.append("durationInSeconds", String(duration));
+    data.append("startSeconds", String(start));
+
+    const response = await fetch("/v1/reels/upload", {
+      method: "POST",
+      headers: { Authorization: "Bearer " + apiKey },
+      body: data
+    });
+    const job = await response.json();
+    if (!response.ok) throw new Error(job.error || "Ошибка загрузки");
+    statusEl.textContent = "Видео принято. Создаю вертикальный ролик…";
+
+    for (let attempt = 0; attempt < 180; attempt++) {
+      await sleep(2000);
+      const poll = await fetch(job.statusUrl, { headers: { Authorization: "Bearer " + apiKey } });
+      const state = await poll.json();
+      if (!poll.ok) throw new Error(state.error || "Не удалось проверить статус");
+      if (state.status === "completed") {
+        statusEl.textContent = "Готово: MP4 создан.";
+        const link = document.createElement("a");
+        link.href = state.outputUrl;
+        link.textContent = "Открыть готовый MP4";
+        link.target = "_blank";
+        link.rel = "noopener";
+        resultEl.append(link);
+        return;
+      }
+      if (state.status === "failed") throw new Error(state.error || "Рендер завершился с ошибкой");
+      statusEl.textContent = "Рендер выполняется… (" + (attempt + 1) * 2 + " сек.)";
+    }
+    throw new Error("Превышено время ожидания. Проверьте статус задания в журнале сервиса.");
+  } catch (error) {
+    statusEl.textContent = "Ошибка: " + error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
