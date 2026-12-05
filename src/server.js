@@ -18,7 +18,7 @@ const key=process.env.API_KEY;
 const port=process.env.PORT||3000;
 const base=process.env.RENDER_EXTERNAL_URL||`http://127.0.0.1:${port}`;
 const out=process.env.OUTPUT_DIR||"/tmp/renders";
-const uploads=path.join(out,"uploads");
+const uploads=path.join(path.dirname(out),"reel-uploads");
 const MAX_VIDEO_BYTES=250*1024*1024;
 await fs.mkdir(out,{recursive:true});
 await fs.mkdir(uploads,{recursive:true});
@@ -34,7 +34,26 @@ app.use(helmet({crossOriginResourcePolicy:{policy:"cross-origin"}}));
 app.use(express.json({limit:"2mb"}));
 app.get("/health",(_,r)=>r.json({ok:true}));
 app.get("/",(_,r)=>r.json({service:"ChatGPT Remotion Reels API",ok:true}));
-app.use("/uploads",express.static(uploads,{dotfiles:"deny",index:false,fallthrough:false}));
+// Uploaded source clips are private: Remotion receives a short-lived signed URL.
+function signUpload(name,expires){
+  return crypto.createHmac("sha256",key).update(`${name}:${expires}`).digest("hex");
+}
+function uploadUrl(filePath){
+  const name=path.basename(filePath);
+  const expires=Math.floor(Date.now()/1000)+3600;
+  return `${base}/uploads/${encodeURIComponent(name)}?expires=${expires}&sig=${signUpload(name,expires)}`;
+}
+app.get("/uploads/:name",(q,r)=>{
+  const name=q.params.name;
+  const expires=Number(q.query.expires);
+  const sig=String(q.query.sig||"");
+  if(!/^[0-9a-f-]{36}\\.(mp4|mov|webm|mkv)$/i.test(name)||!Number.isInteger(expires)||expires<Math.floor(Date.now()/1000)||expires>Math.floor(Date.now()/1000)+3600||!/^[a-f0-9]{64}$/i.test(sig)){
+    return r.sendStatus(404);
+  }
+  const expected=signUpload(name,expires);
+  if(!crypto.timingSafeEqual(Buffer.from(sig,"hex"),Buffer.from(expected,"hex")))return r.sendStatus(404);
+  r.sendFile(path.join(uploads,name),{dotfiles:"deny"},err=>{if(err&&!r.headersSent)r.sendStatus(404);});
+});
 app.use("/renders",express.static(out,{dotfiles:"deny",index:false,fallthrough:false}));
 app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(401).json({error:"Unauthorized"}));
 
@@ -63,7 +82,7 @@ function queueUploadedVideo(filePath,fields,r){
     return;
   }
   const id=crypto.randomUUID();
-  const src=`${base}/uploads/${path.basename(filePath)}`;
+  const src=uploadUrl(filePath);
   const props={title:String(fields.title||"").slice(0,120),clips:[{
     src,startSeconds:start,durationInSeconds:duration,caption:String(fields.caption||"").slice(0,100)
   }]};
