@@ -3,7 +3,7 @@ info:
   title: ChatGPT Remotion Reels API
   version: 1.0.0
 servers:
-  - url: https://YOUR-RENDER-SERVICE.onrender.com
+  - url: https://chatgpt-remotion-reels-jrl6.onrender.com
 paths:
   /health:
     get:
