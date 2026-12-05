@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ChatGPT Remotion Reels API
-  version: 1.0.0
+  version: 1.1.0
 servers:
   - url: https://chatgpt-remotion-reels-jrl6.onrender.com
 paths:
@@ -10,9 +10,35 @@ paths:
       operationId: checkRenderService
       responses:
         "200": {description: Service status}
+  /v1/reels/upload:
+    post:
+      operationId: uploadVideoAndCreateReel
+      summary: Upload one video and create a vertical Reel
+      description: Uploads one video file (MP4, MOV, WebM or MKV, up to 250 MB) and queues a 1080x1920 render. Poll the returned statusUrl with getReelStatus.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [video]
+              properties:
+                video:
+                  type: string
+                  format: binary
+                  description: Video file to edit
+                title: {type: string, maxLength: 120}
+                caption: {type: string, maxLength: 100}
+                startSeconds: {type: number, minimum: 0}
+                durationInSeconds: {type: number, minimum: 1, maximum: 60, default: 30}
+      responses:
+        "202": {description: Render job queued}
+        "400": {description: Invalid upload}
   /v1/reels:
     post:
-      operationId: createReel
+      operationId: createReelFromUrls
+      summary: Create a Reel from publicly reachable video URLs
       security: [{BearerAuth: []}]
       requestBody:
         required: true
@@ -44,7 +70,8 @@ paths:
       parameters:
         - {in: path, name: id, required: true, schema: {type: string}}
       responses:
-        "200": {description: Job status}
+        "200": {description: Job status and output URL}
+        "404": {description: Job not found}
 components:
   securitySchemes:
     BearerAuth: {type: http, scheme: bearer}
