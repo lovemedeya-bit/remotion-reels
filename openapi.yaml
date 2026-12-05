@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: ChatGPT Remotion Reels API
-  version: 1.1.0
+  version: 1.2.0
 servers:
   - url: https://chatgpt-remotion-reels-jrl6.onrender.com
 paths:
@@ -10,11 +10,39 @@ paths:
       operationId: checkRenderService
       responses:
         "200": {description: Service status}
+  /v1/reels/from-chatgpt-files:
+    post:
+      operationId: createReelFromChatGPTAttachment
+      summary: Create a Reel from a video attached to this ChatGPT message
+      description: Accepts exactly one attached video. ChatGPT supplies its temporary file reference in openaiFileIdRefs; the server downloads it immediately and creates a 1080x1920 vertical Reel. Supported formats MP4, MOV, WebM and MKV, maximum 250 MB. Do not ask the user to paste a file URL.
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [openaiFileIdRefs]
+              properties:
+                openaiFileIdRefs:
+                  type: array
+                  minItems: 1
+                  maxItems: 1
+                  description: The attached video file reference supplied automatically by ChatGPT. Pass the complete reference object, including its temporary download_link.
+                  items:
+                    type: string
+                title: {type: string, maxLength: 120}
+                caption: {type: string, maxLength: 100}
+                startSeconds: {type: number, minimum: 0}
+                durationInSeconds: {type: number, minimum: 1, maximum: 60, default: 30}
+      responses:
+        "202": {description: Render job queued}
+        "400": {description: Invalid or unsupported attachment}
   /v1/reels/upload:
     post:
       operationId: uploadVideoAndCreateReel
       summary: Upload one video and create a vertical Reel
-      description: Uploads one video file (MP4, MOV, WebM or MKV, up to 250 MB) and queues a 1080x1920 render. Poll the returned statusUrl with getReelStatus.
+      description: Direct multipart upload endpoint for API clients. GPT Actions should use createReelFromChatGPTAttachment for files attached to the conversation.
       security: [{BearerAuth: []}]
       requestBody:
         required: true
