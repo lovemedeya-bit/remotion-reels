@@ -8,6 +8,7 @@ const dir=path.dirname(fileURLToPath(import.meta.url));
 const out=process.env.OUTPUT_DIR||"/tmp/renders";
 await fs.mkdir(out,{recursive:true});
 console.log("Remotion render worker ready; output directory:",out);
+process.send?.({type:"ready"});
 let serveUrl;
 const queue=[];
 let running=false;
