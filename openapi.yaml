@@ -1,0 +1,50 @@
+openapi: 3.1.0
+info:
+  title: ChatGPT Remotion Reels API
+  version: 1.0.0
+servers:
+  - url: https://YOUR-RENDER-SERVICE.onrender.com
+paths:
+  /health:
+    get:
+      operationId: checkRenderService
+      responses:
+        "200": {description: Service status}
+  /v1/reels:
+    post:
+      operationId: createReel
+      security: [{BearerAuth: []}]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [clips]
+              properties:
+                title: {type: string}
+                clips:
+                  type: array
+                  minItems: 1
+                  maxItems: 20
+                  items:
+                    type: object
+                    required: [src]
+                    properties:
+                      src: {type: string, format: uri}
+                      startSeconds: {type: number}
+                      durationInSeconds: {type: number, default: 4}
+                      caption: {type: string}
+      responses:
+        "202": {description: Render job queued}
+  /v1/jobs/{id}:
+    get:
+      operationId: getReelStatus
+      security: [{BearerAuth: []}]
+      parameters:
+        - {in: path, name: id, required: true, schema: {type: string}}
+      responses:
+        "200": {description: Job status}
+components:
+  securitySchemes:
+    BearerAuth: {type: http, scheme: bearer}
