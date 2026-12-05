@@ -47,7 +47,7 @@ app.get("/uploads/:name",(q,r)=>{
   const name=q.params.name;
   const expires=Number(q.query.expires);
   const sig=String(q.query.sig||"");
-  if(!/^[0-9a-f-]{36}\\.(mp4|mov|webm|mkv)$/i.test(name)||!Number.isInteger(expires)||expires<Math.floor(Date.now()/1000)||expires>Math.floor(Date.now()/1000)+3600||!/^[a-f0-9]{64}$/i.test(sig)){
+  if(!/^[0-9a-f-]{36}\.(mp4|mov|webm|mkv)$/i.test(name)||!Number.isInteger(expires)||expires<Math.floor(Date.now()/1000)||expires>Math.floor(Date.now()/1000)+3600||!/^[a-f0-9]{64}$/i.test(sig)){
     return r.sendStatus(404);
   }
   const expected=signUpload(name,expires);
