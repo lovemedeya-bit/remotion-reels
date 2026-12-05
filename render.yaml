@@ -2,14 +2,11 @@ services:
   - type: web
     name: chatgpt-remotion-reels
     runtime: docker
-    plan: starter
+    plan: free
+    region: frankfurt
     healthCheckPath: /health
     envVars:
       - key: API_KEY
         generateValue: true
       - key: OUTPUT_DIR
-        value: /var/data/renders
-    disk:
-      name: reel-renders
-      mountPath: /var/data
-      sizeGB: 10
+        value: /tmp/renders
