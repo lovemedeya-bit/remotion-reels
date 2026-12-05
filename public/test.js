@@ -39,11 +39,15 @@ form.addEventListener("submit", async (event) => {
     });
     const job = await response.json();
     if (!response.ok) throw new Error(job.error || "Ошибка загрузки");
+    if (typeof job.jobId !== "string" || !job.jobId) throw new Error("Сервер не вернул номер задания");
     statusEl.textContent = "Видео принято. Создаю вертикальный ролик…";
+    // Always poll this page origin. Avoid absolute statusUrl values that may
+    // point to an internal Render hostname and fail in mobile Safari.
+    const statusPath = "/v1/jobs/" + encodeURIComponent(job.jobId);
 
     for (let attempt = 0; attempt < 180; attempt++) {
       await sleep(2000);
-      const poll = await fetch(job.statusUrl, { headers: { Authorization: "Bearer " + apiKey } });
+      const poll = await fetch(statusPath, { headers: { Authorization: "Bearer " + apiKey } });
       const state = await poll.json();
       if (!poll.ok) throw new Error(state.error || "Не удалось проверить статус");
       if (state.status === "completed") {
