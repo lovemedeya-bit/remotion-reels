@@ -13,6 +13,7 @@ const dir=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
 const key=process.env.API_KEY;
 const port=process.env.PORT||3000;
+const base=process.env.RENDER_EXTERNAL_URL||`http://127.0.0.1:${port}`;
 const out=process.env.OUTPUT_DIR||"/tmp/renders";
 const uploads=path.join(out,"uploads");
 await fs.mkdir(out,{recursive:true});
@@ -29,7 +30,6 @@ app.use(helmet());
 app.use(express.json({limit:"2mb"}));
 app.get("/health",(_,r)=>r.json({ok:true}));
 app.get("/",(_,r)=>r.json({service:"ChatGPT Remotion Reels API",ok:true}));
-// Media files use unguessable UUID filenames and must be fetchable by Remotion's renderer.
 app.use("/uploads",express.static(uploads,{dotfiles:"deny",index:false,fallthrough:false}));
 app.use("/renders",express.static(out,{dotfiles:"deny",index:false,fallthrough:false}));
 app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(401).json({error:"Unauthorized"}));
@@ -43,7 +43,7 @@ async function startRender(id,props,cleanupFile){
     const comp=await selectComposition({serveUrl:serve,id:"Reel",inputProps:props});
     const file=path.join(out,id+".mp4");
     await renderMedia({composition:comp,serveUrl:serve,codec:"h264",outputLocation:file,inputProps:props,concurrency:1});
-    jobs.set(id,{status:"completed",outputUrl:`/renders/${id}.mp4`});
+    jobs.set(id,{status:"completed",outputUrl:`${base}/renders/${id}.mp4`});
   }catch(e){
     jobs.set(id,{status:"failed",error:String(e.message||e).slice(0,500)});
   }finally{
@@ -64,7 +64,7 @@ app.post("/v1/reels",(q,r)=>{
   if(!p.success)return r.status(400).json({error:p.error.flatten()});
   const id=crypto.randomUUID();
   jobs.set(id,{status:"queued"});
-  r.status(202).json({jobId:id,status:"queued",statusUrl:`/v1/jobs/${id}`});
+  r.status(202).json({jobId:id,status:"queued",statusUrl:`${base}/v1/jobs/${id}`});
   void startRender(id,p.data);
 });
 app.post("/v1/reels/upload",(q,r)=>{
@@ -78,13 +78,12 @@ app.post("/v1/reels/upload",(q,r)=>{
       return r.status(400).json({error:"Invalid trim values"});
     }
     const id=crypto.randomUUID();
-    const base=process.env.RENDER_EXTERNAL_URL||`http://127.0.0.1:${port}`;
     const src=`${base}/uploads/${path.basename(q.file.path)}`;
     const props={title:String(q.body.title||"").slice(0,120),clips:[{
       src,startSeconds:start,durationInSeconds:duration,caption:String(q.body.caption||"").slice(0,100)
     }]};
     jobs.set(id,{status:"queued"});
-    r.status(202).json({jobId:id,status:"queued",statusUrl:`/v1/jobs/${id}`});
+    r.status(202).json({jobId:id,status:"queued",statusUrl:`${base}/v1/jobs/${id}`});
     void startRender(id,props,q.file.path);
   });
 });
