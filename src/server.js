@@ -55,7 +55,8 @@ app.get("/uploads/:name",(q,r)=>{
   r.sendFile(path.join(uploads,name),{dotfiles:"deny"},err=>{if(err&&!r.headersSent)r.sendStatus(404);});
 });
 app.use("/renders",express.static(out,{dotfiles:"deny",index:false,fallthrough:false}));
-app.use("/tools",express.static(path.join(dir,"public"),{dotfiles:"deny",index:false,fallthrough:false}));
+// server.js is in src/, while the static tools directory is at the repository root.
+app.use("/tools",express.static(path.join(dir,"..","public"),{dotfiles:"deny",index:false,fallthrough:false}));
 app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(401).json({error:"Unauthorized"}));
 
 const jobs=new Map();
