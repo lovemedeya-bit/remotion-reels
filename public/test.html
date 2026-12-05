@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Тест создания Reels</title>
+</head>
+<body>
+  <main>
+    <h1>Тест создания Reels</h1>
+    <p>Загрузите короткое видео MP4, MOV, WebM или MKV. Ключ API используется только в этой вкладке и не сохраняется.</p>
+    <form id="render-form">
+      <p><label>API key<br><input id="api-key" type="password" autocomplete="off" required></label></p>
+      <p><label>Видео (до 250 МБ)<br><input id="video" type="file" accept="video/mp4,video/quicktime,video/webm,video/x-matroska" required></label></p>
+      <p><label>Заголовок<br><input id="title" maxlength="120"></label></p>
+      <p><label>Подпись<br><input id="caption" maxlength="100"></label></p>
+      <p><label>Длительность фрагмента, сек. (1–60)<br><input id="duration" type="number" min="1" max="60" value="15" required></label></p>
+      <p><label>Начало фрагмента, сек.<br><input id="start" type="number" min="0" step="0.1" value="0" required></label></p>
+      <button id="submit" type="submit">Загрузить и создать MP4</button>
+    </form>
+    <p id="status" role="status" aria-live="polite"></p>
+    <p id="result"></p>
+  </main>
+  <script src="/tools/test.js" defer></script>
+</body>
+</html>
