@@ -63,7 +63,8 @@ const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit
 const activeJobs=new Set();
 worker.on("message",message=>{
   if(!message||typeof message.jobId!=="string")return;
-  if(message.status==="completed")jobs.set(message.jobId,{status:"completed",outputUrl:`${base}/renders/${message.jobId}.mp4`});
+  if(message.status==="rendering")jobs.set(message.jobId,{status:"rendering"});
+  else if(message.status==="completed")jobs.set(message.jobId,{status:"completed",outputUrl:`${base}/renders/${message.jobId}.mp4`});
   else if(message.status==="failed")jobs.set(message.jobId,{status:"failed",error:String(message.error||"Render failed").slice(0,500)});
   if(message.status==="completed"||message.status==="failed")activeJobs.delete(message.jobId);
 });
