@@ -7,10 +7,9 @@ import {fileURLToPath} from "node:url";
 import {Readable,Transform} from "node:stream";
 import {pipeline} from "node:stream/promises";
 import {createWriteStream} from "node:fs";
+import {fork} from "node:child_process";
 import multer from "multer";
 import {z} from "zod";
-import {bundle} from "@remotion/bundler";
-import {selectComposition,renderMedia} from "@remotion/renderer";
 
 const dir=path.dirname(fileURLToPath(import.meta.url));
 const app=express();
@@ -60,20 +59,23 @@ app.use("/tools",express.static(path.join(dir,"..","public"),{dotfiles:"deny",in
 app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(401).json({error:"Unauthorized"}));
 
 const jobs=new Map();
-let serve;
-async function startRender(id,props,cleanupFile){
-  jobs.set(id,{status:"rendering"});
-  try{
-    serve??=await bundle({entryPoint:path.join(dir,"index.jsx")});
-    const comp=await selectComposition({serveUrl:serve,id:"Reel",inputProps:props});
-    const file=path.join(out,id+".mp4");
-    await renderMedia({composition:comp,serveUrl:serve,codec:"h264",outputLocation:file,inputProps:props,concurrency:1});
-    jobs.set(id,{status:"completed",outputUrl:`${base}/renders/${id}.mp4`});
-  }catch(e){
-    jobs.set(id,{status:"failed",error:String(e.message||e).slice(0,500)});
-  }finally{
-    if(cleanupFile) await fs.unlink(cleanupFile).catch(()=>{});
-  }
+const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit","inherit","ipc"]});
+const activeJobs=new Set();
+worker.on("message",message=>{
+  if(!message||typeof message.jobId!=="string")return;
+  if(message.status==="completed")jobs.set(message.jobId,{status:"completed",outputUrl:`${base}/renders/${message.jobId}.mp4`});
+  else if(message.status==="failed")jobs.set(message.jobId,{status:"failed",error:String(message.error||"Render failed").slice(0,500)});
+  if(message.status==="completed"||message.status==="failed")activeJobs.delete(message.jobId);
+});
+worker.on("exit",(code,signal)=>{
+  for(const id of activeJobs)jobs.set(id,{status:"failed",error:`Render worker stopped (code=${code}, signal=${signal})`});
+  activeJobs.clear();
+  console.error("Render worker exited",code,signal);
+});
+function startRender(id,props,cleanupFile){
+  jobs.set(id,{status:"queued"});
+  activeJobs.add(id);
+  worker.send({jobId:id,props,cleanupFile});
 }
 function queueUploadedVideo(filePath,fields,r){
   const duration=Number(fields.durationInSeconds||30);
