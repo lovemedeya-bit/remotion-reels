@@ -59,7 +59,8 @@ app.use("/tools",express.static(path.join(dir,"..","public"),{dotfiles:"deny",in
 app.use((q,r,n)=>q.header("authorization")===`Bearer ${key}`&&key?n():r.status(401).json({error:"Unauthorized"}));
 
 const jobs=new Map();
-const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit","inherit","ipc"]});
+// The Free instance has a 512 MB memory ceiling. Give the bundler a little more V8 heap than the default while keeping the API process isolated.
+const worker=fork(path.join(dir,"render-worker.js"),[],{stdio:["ignore","inherit","inherit","ipc"],execArgv:["--max-old-space-size=320"]});
 let workerConnected=false;
 worker.on("spawn",()=>{console.log("Render worker process spawned; waiting for ready signal");});
 worker.on("error",error=>{workerConnected=false;console.error("Render worker process error",error);});
