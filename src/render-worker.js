@@ -35,7 +35,15 @@ async function processQueue(){
         codec:"h264",
         outputLocation:path.join(out,jobId+".mp4"),
         inputProps:props,
-        concurrency:1
+        concurrency:1,
+        // Keep peak memory within Render Free's 512 MB container limit.
+        // Avoid overlapping Chromium frame rendering and FFmpeg encoding.
+        disallowParallelEncoding:true,
+        // OffthreadVideo otherwise defaults to a cache based on half of system RAM.
+        offthreadVideoCacheSizeInBytes:32*1024*1024,
+        offthreadVideoThreads:1,
+        // Bound Remotion's media cache rather than sizing it from host RAM.
+        mediaCacheSizeInBytes:32*1024*1024
       });
       process.send?.({jobId,status:"completed"});
     }catch(error){
