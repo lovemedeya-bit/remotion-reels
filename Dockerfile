@@ -29,6 +29,9 @@ RUN npm install
 RUN npx remotion browser ensure
 
 COPY . .
+# Build the Remotion site at image-build time, outside the 512 MB runtime container budget.
+RUN npx remotion bundle --out-dir=build
+
 ENV NODE_ENV=production
 EXPOSE 3000
 CMD ["npm","start"]
