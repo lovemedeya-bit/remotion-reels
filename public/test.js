@@ -5,6 +5,19 @@ const submit = document.getElementById("submit");
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
+async function readResponse(response) {
+  const body = await response.text();
+  if (!body) {
+    throw new Error(`Сервер вернул пустой ответ (HTTP ${response.status}). Возможно, сервис перезапускается.`);
+  }
+  try {
+    return JSON.parse(body);
+  } catch {
+    const preview = body.slice(0, 180).replace(/\\s+/g, " ");
+    throw new Error(`Сервер вернул не JSON (HTTP ${response.status}): ${preview || "пустое тело"}`);
+  }
+}
+
 form.addEventListener("submit", async (event) => {
   event.preventDefault();
   resultEl.replaceChildren();
@@ -37,7 +50,7 @@ form.addEventListener("submit", async (event) => {
       headers: { Authorization: "Bearer " + apiKey },
       body: data
     });
-    const job = await response.json();
+    const job = await readResponse(response);
     if (!response.ok) throw new Error(job.error || "Ошибка загрузки");
     if (typeof job.jobId !== "string" || !job.jobId) throw new Error("Сервер не вернул номер задания");
     statusEl.textContent = "Видео принято. Создаю вертикальный ролик…";
@@ -48,7 +61,7 @@ form.addEventListener("submit", async (event) => {
     for (let attempt = 0; attempt < 180; attempt++) {
       await sleep(2000);
       const poll = await fetch(statusPath, { headers: { Authorization: "Bearer " + apiKey } });
-      const state = await poll.json();
+      const state = await readResponse(poll);
       if (!poll.ok) throw new Error(state.error || "Не удалось проверить статус");
       if (state.status === "completed") {
         statusEl.textContent = "Готово: MP4 создан.";
