@@ -24,7 +24,7 @@ form.addEventListener("submit", async (event) => {
   const apiKey = document.getElementById("api-key").value.trim();
   const file = document.getElementById("video").files[0];
   // Fetch requires HTTP header values to be ISO-8859-1. API keys are ASCII tokens.
-  if (!/^[\\x21-\\x7E]+$/.test(apiKey)) {
+  if (!/^[\x21-\x7E]+$/.test(apiKey)) {
     statusEl.textContent = "Ошибка: API-ключ содержит недопустимые символы. Скопируйте его заново из Render → Environment → API_KEY → Reveal; не добавляйте кавычки и пробелы.";
     return;
   }
